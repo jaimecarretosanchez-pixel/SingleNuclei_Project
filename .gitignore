@@ -17,6 +17,7 @@ Figuras/*
 # --- Local folders and files excluded from GitHub repository ---
 Scripts/
 Notebooks/02_VolcanoPlots.Rmd
+install_r_packages.R
 Notebooks/Exploratorios/
 Backups/
 Poster_JornadasIMIB/
