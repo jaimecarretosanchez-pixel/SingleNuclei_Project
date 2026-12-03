@@ -1,0 +1,37 @@
+# Dependencias de Python para el pipeline snRNA-seq en Miocardiopatía Arritmogénica (ACM)
+
+# Core single-cell, grafos/clustering y análisis variacional
+scanpy==1.12
+anndata==0.12.10
+scvi-tools>=1.1.0
+scrublet>=0.2.3
+leidenalg
+python-igraph
+
+# Expresión diferencial, enriquecimiento funcional y señalización
+pydeseq2==0.5.4
+decoupler==2.1.5
+gseapy==1.1.13
+liana==1.7.1
+cell2cell==0.8.4
+torch>=2.1.0
+tensorly==0.9.0
+
+# Computación científica y aprendizaje automático
+numpy==2.4.6
+pandas==2.3.3
+scipy==1.17.1
+scikit-learn==1.8.0
+umap-learn==0.5.11
+
+# Visualización, I/O tabular y entorno Jupyter
+matplotlib==3.10.8
+seaborn==0.13.2
+openpyxl==3.1.5
+odfpy==1.4.1
+pillow==12.1.1
+nbformat==5.10.4
+traitlets
+jupyter
+ipykernel
+jupyterlab>=4.0.0
