@@ -1,11 +1,11 @@
 #!/usr/bin/env Rscript
 # ==============================================================================
-# Instalación reproducible de dependencias en R para el pipeline snRNA-seq (ACM)
-# Instala únicamente los paquetes requeridos por Notebooks/02_Intralineage_Pseudotime_Monocle3.Rmd
-# que no se encuentren ya instalados.
+# Reproducible R dependency installer for the snRNA-seq (ACM) pipeline
+# Installs only the packages required by Notebooks/02_Intralineage_Pseudotime_Monocle3.Rmd
+# that are not already installed.
 #
-# Nota para Linux (Ubuntu/Debian): paquetes como monocle3, sf y terra
-# requieren librerías del sistema antes de compilar desde fuente:
+# Note for Linux (Ubuntu/Debian): packages such as monocle3, sf, and terra
+# require system libraries before compiling from source:
 #   sudo apt-get install -y libudunits2-dev libgdal-dev libgeos-dev libproj-dev \
 #     libhdf5-dev libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev
 # ==============================================================================
@@ -21,10 +21,10 @@ installed_pkgs <- rownames(installed.packages())
 install_cran_if_missing <- function(pkgs) {
   missing <- pkgs[!(pkgs %in% installed_pkgs)]
   if (length(missing) == 0) {
-    message("[CRAN] Todos los paquetes ya están instalados.")
+    message("[CRAN] All packages are already installed.")
     return(invisible(NULL))
   }
-  message("[CRAN] Instalando paquetes faltantes: ", paste(missing, collapse = ", "))
+  message("[CRAN] Installing missing packages: ", paste(missing, collapse = ", "))
   install.packages(missing, dependencies = TRUE)
   installed_pkgs <<- rownames(installed.packages())
 }
@@ -32,10 +32,10 @@ install_cran_if_missing <- function(pkgs) {
 install_bioc_if_missing <- function(pkgs) {
   missing <- pkgs[!(pkgs %in% installed_pkgs)]
   if (length(missing) == 0) {
-    message("[Bioconductor] Todos los paquetes ya están instalados.")
+    message("[Bioconductor] All packages are already installed.")
     return(invisible(NULL))
   }
-  message("[Bioconductor] Instalando paquetes faltantes: ", paste(missing, collapse = ", "))
+  message("[Bioconductor] Installing missing packages: ", paste(missing, collapse = ", "))
   BiocManager::install(missing, update = FALSE, ask = FALSE)
   installed_pkgs <<- rownames(installed.packages())
 }
@@ -43,10 +43,10 @@ install_bioc_if_missing <- function(pkgs) {
 install_github_if_missing <- function(pkg_repo_map) {
   for (pkg in names(pkg_repo_map)) {
     if (pkg %in% installed_pkgs) {
-      message("[GitHub] Ya instalado: ", pkg)
+      message("[GitHub] Already installed: ", pkg)
     } else {
       repo <- pkg_repo_map[[pkg]]
-      message("[GitHub] Instalando ", pkg, " desde ", repo, " ...")
+      message("[GitHub] Installing ", pkg, " from ", repo, " ...")
       remotes::install_github(repo, upgrade = "never", dependencies = TRUE)
       installed_pkgs <<- rownames(installed.packages())
     }
@@ -84,14 +84,14 @@ install_cran_if_missing(cran_packages)
 install_bioc_if_missing(bioc_packages)
 install_github_if_missing(github_packages)
 
-# Verificación final de disponibilidad
+# Final availability check
 all_required <- c(cran_packages, bioc_packages, names(github_packages))
 failed <- all_required[!vapply(all_required, requireNamespace, logical(1), quietly = TRUE)]
 
 if (length(failed) > 0) {
-  warning("No se pudieron cargar los siguientes paquetes tras la instalación: ",
+  warning("Could not load the following packages after installation: ",
           paste(failed, collapse = ", "))
 } else {
-  message("\n[OK] Todas las dependencias de R (", length(all_required),
-          " paquetes) están instaladas y disponibles.")
+  message("\n[OK] All R dependencies (", length(all_required),
+          " packages) are installed and available.")
 }

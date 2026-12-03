@@ -1,5 +1,5 @@
 ---
-title: "Análisis de Trayectorias Intra-Linaje (Monocle 3) en Miocardio Humano (ACM vs. Control)"
+title: "Intra-Lineage Trajectory Analysis (Monocle 3) in Human Myocardium (ACM vs. Control)"
 output:
   html_document:
     toc: true
@@ -13,25 +13,25 @@ date: "2026-10-22"
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 ```
 
-## 1. Fundamento Biológico y Metodológico
+## 1. Biological and Methodological Rationale
 
-En el miocardio humano adulto (y específicamente en la patogénesis de la Miocardiopatía Arritmogénica, ACM), el reemplazo fibrograso no ocurre por transdiferenciación directa entre linajes embrionarios divergentes, sino mediante:
+In the adult human myocardium (and specifically in the pathogenesis of Arrhythmogenic Cardiomyopathy, ACM), fibrofatty replacement does not arise from direct transdifferentiation across divergent embryonic lineages, but rather through:
 
-1. **Degeneración, desacoplamiento y estrés de cardiomiocitos** (`Cardiomyocytes`).
-2. **Activación y expansión de fibroblastos residentes hacia miofibroblastos profibróticos** (`Fibroblasts`).
-3. **Remodelado microvascular e inflamatorio endotelial** (`Endothelial Cells`).
-4. **Remodelado y transición de células murales / pericitos / células de músculo liso vascular** (`Mural Cells`).
+1. **Cardiomyocyte degeneration, uncoupling, and cellular stress** (`Cardiomyocytes`).
+2. **Activation and expansion of resident fibroblasts toward profibrotic myofibroblasts** (`Fibroblasts`).
+3. **Microvascular and inflammatory endothelial remodeling** (`Endothelial Cells`).
+4. **Remodeling and transition of mural cells, pericytes, and vascular smooth muscle cells** (`Mural Cells`).
 
-En este análisis implementamos un diseño **intra-linaje riguroso** sobre las cuatro poblaciones principales del miocardio de forma independiente:
+In this analysis, we implement a **rigorous intra-lineage design** independently across the four major myocardial populations:
 
-1. **Purificación intra-linaje y UMAP específico:** Se recalcula la variedad (*manifold*) UMAP específica de cada linaje a partir del espacio latente corregido por lote (`X_scVI`, 30 dimensiones).
-2. **Universo génico completo e imparcial:** Se conservan todos los genes expresados en el linaje (a partir de `AdataFull.h5ad`), proporcionando tanto conteos UMI crudos (`counts`) como expresión normalizada (`data`), definiendo explícitamente el parámetro `universe` en `clusterProfiler::enrichGO`.
-3. **Anclaje biológico objetivo (`pseudotime = 0` en `Control`):** En cada linaje, el nodo raíz del grafo principal se ancla en el vértice con mayor proporción de núcleos procedentes de donantes sanos (`Control`), de modo que el pseudotiempo cuantifica la progresión patológica hacia `ACM RV` y `ACM LV`.
-4. **Estadística no pseudorreplicada a nivel de paciente:** Las diferencias de pseudotiempo entre condiciones clínicas se contrastan agregando la mediana por paciente (`paciente_id`) mediante Kruskal-Wallis y Wilcoxon por parejas con ajuste Benjamini-Hochberg.
+1. **Intra-lineage purification and lineage-specific UMAP:** A lineage-specific UMAP manifold is recomputed from the batch-corrected latent space (`X_scVI`, 30 dimensions).
+2. **Complete, unbiased gene universe:** All expressed genes within each lineage are retained (from `AdataFull.h5ad`), providing both raw UMI counts (`counts`) and normalized expression (`data`), and explicitly passing the `universe` parameter to `clusterProfiler::enrichGO`.
+3. **Objective biological root anchoring (`pseudotime = 0` in `Control`):** Within each lineage, the principal graph root node is anchored at the vertex with the highest proportion of nuclei from healthy donors (`Control`), so pseudotime quantifies pathological progression toward `ACM RV` and `ACM LV`.
+4. **Non-pseudoreplicated patient-level statistics:** Differences in pseudotime across clinical conditions are tested by aggregating the median per patient (`paciente_id`) using Kruskal-Wallis and pairwise Wilcoxon tests with Benjamini-Hochberg adjustment.
 
 ---
 
-## 2. Configuración del Entorno, Parámetros y Rutas
+## 2. Environment Setup, Parameters, and Paths
 
 ```{r libraries_and_config}
 set.seed(123)
@@ -55,14 +55,14 @@ suppressPackageStartupMessages({
   library(RColorBrewer)
 })
 
-# Parámetros analíticos centralizados
+# Centralized analytical parameters
 LFC_THRESHOLD <- 0.25
 MIN_EXPR_PROP <- 0.05
 MORANS_I_MIN  <- 0.01
 Q_VAL_MAX     <- 0.05
 N_CORES       <- 6L
 
-# Paleta corporativa consistente para las 3 condiciones clínicas
+# Consistent publication color palette for the 3 clinical conditions
 palette_cond <- c(
   "Control" = "#059669",
   "ACM RV"  = "#DC2626",
@@ -73,7 +73,7 @@ resolve_project_root <- function() {
   env_root <- Sys.getenv("ACM_SNRNA_ROOT", unset = "")
   if (nzchar(env_root)) {
     if (!dir.exists(env_root)) {
-      stop("ACM_SNRNA_ROOT apunta a un directorio inexistente: ", env_root)
+      stop("ACM_SNRNA_ROOT points to a non-existent directory: ", env_root)
     }
     return(normalizePath(env_root, winslash = "/", mustWork = TRUE))
   }
@@ -104,8 +104,8 @@ resolve_project_root <- function() {
   }
 
   stop(
-    "No se pudo localizar la raíz del proyecto (directorio con 'Data/' y 'Resultados/'). ",
-    "Ejecute desde dentro del repositorio o defina Sys.setenv(ACM_SNRNA_ROOT = '/ruta/a/AnalisisNuevo')."
+    "Could not locate project root directory (containing 'Data/' and 'Resultados/'). ",
+    "Run from inside the repository or set Sys.setenv(ACM_SNRNA_ROOT = '/path/to/AnalisisNuevo')."
   )
 }
 
@@ -123,10 +123,10 @@ knitr::opts_knit$set(root.dir = base_dir)
 
 ---
 
-## 3. Funciones Modulares del Pipeline
+## 3. Modular Pipeline Functions
 
 ```{r helper_functions}
-# 3.1. Selección objetiva del nodo raíz del grafo principal enriquecido en células Control
+# 3.1. Objective selection of principal-graph root node enriched in Control cells
 get_earliest_principal_node_control <- function(cdf,
                                                 cond_col = "Condicion_Grupo",
                                                 root_cond = "Control",
@@ -157,7 +157,7 @@ get_earliest_principal_node_control <- function(cdf,
   return(root_pr_node)
 }
 
-# 3.2. Estadística agregada por paciente (mediana por paciente_id) para evitar pseudorreplicación
+# 3.2. Patient-level aggregated statistics (median per paciente_id) to avoid pseudoreplication
 compute_patient_level_stats <- function(df_meta, lineage_label_en) {
   df_pat <- df_meta %>%
     filter(is.finite(monocle3_pseudotime)) %>%
@@ -206,7 +206,7 @@ compute_patient_level_stats <- function(df_meta, lineage_label_en) {
   list(df_pat = df_pat, kw_res = kw_res, stats_summary = stats_summary)
 }
 
-# 3.3. Genes dinámicos en el grafo principal (graph_test) y enriquecimiento GO:BP
+# 3.3. Dynamic trajectory genes (graph_test) and GO:BP functional enrichment
 run_dynamic_genes_and_go <- function(cdf,
                                      obj,
                                      lineage_key,
@@ -217,24 +217,24 @@ run_dynamic_genes_and_go <- function(cdf,
                                      morans_i_min = MORANS_I_MIN,
                                      q_val_max = Q_VAL_MAX,
                                      n_cores = N_CORES) {
-  message("Ejecutando graph_test en ", lineage_label_en, "...")
+  message("Running graph_test on ", lineage_label_en, "...")
   raw_cts <- exprs(cdf)
   prop_expr <- Matrix::rowMeans(raw_cts > 0)
   genes_test <- names(prop_expr[prop_expr >= min_expr_prop])
   rm(raw_cts)
   gc()
 
-  message("  Genes con expresión en >= ", min_expr_prop * 100, "% de núcleos evaluados en graph_test: ", length(genes_test))
+  message("  Genes expressed in >= ", min_expr_prop * 100, "% of nuclei tested in graph_test: ", length(genes_test))
   deg_pseudo <- graph_test(cdf[genes_test, ], neighbor_graph = "principal_graph", cores = n_cores, verbose = FALSE)
 
-  # Expresión normalizada por tamaño de librería (layer = "data" -> log1p(CP10k))
+  # Library-size-normalized expression (layer = "data" -> log1p(CP10k))
   norm_data <- expm1(GetAssayData(obj, layer = "data"))
   pt_vals <- pseudotime(cdf)
   valid_cells <- is.finite(pt_vals)
   pt_vals <- pt_vals[valid_cells]
   norm_data <- norm_data[, valid_cells, drop = FALSE]
 
-  # Terciles de pseudotiempo (early, mid, late)
+  # Pseudotime tertiles (early, mid, late)
   q_breaks <- quantile(pt_vals, probs = c(0, 1/3, 2/3, 1), na.rm = TRUE)
   bins <- cut(pt_vals, breaks = q_breaks, include.lowest = TRUE, labels = c("early", "mid", "late"))
 
@@ -265,9 +265,9 @@ run_dynamic_genes_and_go <- function(cdf,
   genes_up   <- names(log2FC[log2FC >  lfc_threshold])
   genes_down <- names(log2FC[log2FC < -lfc_threshold])
 
-  message("  Genes significativos (q < ", q_val_max, ", Moran's I > ", morans_i_min, "): ", length(genes_sig))
-  message("  Genes que aumentan en pseudotiempo tardío (log2FC > ", lfc_threshold, "): ", length(genes_up))
-  message("  Genes que disminuyen en pseudotiempo tardío (log2FC < -", lfc_threshold, "): ", length(genes_down))
+  message("  Significant genes (q < ", q_val_max, ", Moran's I > ", morans_i_min, "): ", length(genes_sig))
+  message("  Genes increasing in late pseudotime (log2FC > ", lfc_threshold, "): ", length(genes_up))
+  message("  Genes decreasing in late pseudotime (log2FC < -", lfc_threshold, "): ", length(genes_down))
 
   run_ora <- function(genes) {
     if (length(genes) < 5) return(NULL)
@@ -305,7 +305,7 @@ run_dynamic_genes_and_go <- function(cdf,
   )
 }
 
-# 3.4. Generación y exportación de figuras intra-linaje
+# 3.4. Generate and export intra-lineage figures
 plot_lineage_results <- function(cdf,
                                  obj,
                                  df_pat,
@@ -458,7 +458,7 @@ plot_lineage_results <- function(cdf,
   )
 }
 
-# 3.5. Orquestador completo intra-linaje (reutiliza checkpoint si ya existe)
+# 3.5. Complete intra-lineage orchestrator (reuses precomputed checkpoint if present)
 run_intralineage_monocle3 <- function(lineage_key,
                                       lineage_label_en,
                                       marker_genes,
@@ -470,24 +470,24 @@ run_intralineage_monocle3 <- function(lineage_key,
   )
   existing_chk <- chk_candidates[file.exists(chk_candidates)]
   if (length(existing_chk) > 0) {
-    message("Cargando resultado precalculado de Monocle3 para ", lineage_label_en, ": ", existing_chk[1])
+    message("Loading precomputed Monocle 3 checkpoint for ", lineage_label_en, ": ", existing_chk[1])
     return(readRDS(existing_chk[1]))
   }
   chk_file <- chk_candidates[1]
 
   message("\n==================================================================")
-  message("Procesando trayectoria intra-linaje: ", lineage_label_en)
+  message("Processing intra-lineage trajectory: ", lineage_label_en)
   message("==================================================================")
 
   rds_file <- file.path(seurat_dir, paste0("Seurat_", lineage_key, "_IntraLinaje.rds"))
   if (!file.exists(rds_file)) {
-    stop("No se encuentra el archivo RDS: ", rds_file)
+    stop("RDS file not found: ", rds_file)
   }
   obj <- readRDS(rds_file)
   obj$Condicion_Grupo <- factor(obj$Condicion_Grupo, levels = c("Control", "ACM RV", "ACM LV"))
   universe_genes <- rownames(obj)
 
-  # Conversión a cell_data_set de Monocle 3 con partición única y clústeres Leiden
+  # Convert to Monocle 3 cell_data_set with single partition and Leiden clusters
   cdf <- as.cell_data_set(obj)
   cdf <- estimate_size_factors(cdf)
 
@@ -510,7 +510,7 @@ run_intralineage_monocle3 <- function(lineage_key,
     verbose = FALSE
   )
 
-  # Ordenar células tomando como raíz el polo homeostático Control
+  # Order cells anchored to the homeostatic Control root node
   root_node <- get_earliest_principal_node_control(cdf, cond_col = "Condicion_Grupo", root_cond = "Control")
   cdf <- order_cells(cdf, reduction_method = "UMAP", root_pr_nodes = root_node)
 
@@ -566,7 +566,7 @@ run_intralineage_monocle3 <- function(lineage_key,
 
 ---
 
-## 4. Ejecución Intra-Linaje (4 Poblaciones Principales)
+## 4. Intra-Lineage Execution (4 Major Populations)
 
 ```{r run_all_lineages, fig.width=13, fig.height=9}
 lineage_specs <- list(
@@ -607,7 +607,7 @@ res_mural  <- res_by_lineage$Mural_Cells
 
 ---
 
-## 5. Resumen Estadístico a Nivel de Paciente y Tablas Consolidadas
+## 5. Patient-Level Statistical Summary and Consolidated Tables
 
 ```{r patient_level_summary}
 df_all_stats <- bind_rows(lapply(res_by_lineage, function(x) x$stats))
@@ -615,7 +615,7 @@ write_csv(df_all_stats, file.path(tablas_dir, "Estadisticas_Pseudotime_Por_Pacie
 knitr::kable(
   df_all_stats,
   digits  = 4,
-  caption = "Comparación de Pseudotiempo Intra-Linaje a Nivel de Paciente (Mediana por paciente_id)"
+  caption = "Patient-Level Intra-Lineage Pseudotime Comparison (Median per paciente_id)"
 )
 
 df_up_combined <- bind_rows(lapply(names(lineage_specs), function(lin_key) {
@@ -634,10 +634,10 @@ write_csv(df_down_combined, file.path(tablas_dir, "RutasDown.csv"))
 
 ---
 
-## 6. Construcción de la Figura 21 Integrada y Enriquecimiento GO Global
+## 6. Integrated Figure 21 and Global GO Enrichment
 
 ```{r build_figure21, fig.width=18, fig.height=22}
-# Panel A: Matriz de 4 Linajes (Pseudotiempo continuo + Boxplot por paciente)
+# Panel A: 4-Lineage Matrix (Continuous pseudotime + Patient-level boxplot)
 panel_A <- (
   res_cardio$p_pt | res_cardio$p_box |
   res_fibro$p_pt  | res_fibro$p_box  |
@@ -645,7 +645,7 @@ panel_A <- (
   res_mural$p_pt  | res_mural$p_box
 ) + plot_layout(ncol = 2, nrow = 4)
 
-# Panel de Enriquecimiento Funcional GO:BP Comparado (4 linajes)
+# Comparative GO:BP Functional Enrichment Panel (all 4 lineages)
 p_go_list <- list()
 if (!is.null(res_cardio$p_go_down) && !is.null(res_cardio$p_go_up)) p_go_list$cardio <- (res_cardio$p_go_down | res_cardio$p_go_up)
 if (!is.null(res_fibro$p_go_down)  && !is.null(res_fibro$p_go_up))  p_go_list$fibro  <- (res_fibro$p_go_down  | res_fibro$p_go_up)
@@ -660,11 +660,11 @@ if (length(p_go_list) > 0) {
          plot = panel_C, width = 18, height = 22, dpi = 400, bg = "white")
 }
 
-# Figura 21 Global: Trayectorias y Cuantificación a Nivel de Paciente para los 4 linajes
+# Global Figure 21: Trajectories and Patient-Level Quantification across all 4 lineages
 fig21_trajectories <- panel_A +
   plot_annotation(
-    title = "Figura 21. Trayectorias de Pseudotiempo Intra-Linaje y Modelado Patológico en Miocardio Humano",
-    subtitle = "Inferencia con Monocle 3 sobre espacio latente scVI con anclaje basal en donantes Control",
+    title = "Figure 21. Intra-Lineage Pseudotime Trajectories and Pathological Modeling in Human Myocardium",
+    subtitle = "Monocle 3 inference on scVI latent space anchored to Control donors",
     tag_levels = "A",
     theme = theme(
       plot.title    = element_text(size = 18, face = "bold", hjust = 0.5),
@@ -678,7 +678,7 @@ out_fig21_png <- file.path(figuras_dir, "Figura21_IntraLinaje_Completa.png")
 ggsave(out_fig21_pdf, plot = fig21_trajectories, width = 16, height = 22, dpi = 400, bg = "white")
 ggsave(out_fig21_png, plot = fig21_trajectories, width = 16, height = 22, dpi = 400, bg = "white")
 
-# Copia opcional a la carpeta del manuscrito si está disponible
+# Optional copy to manuscript folder if available
 art_dir <- Sys.getenv("ACM_ART_DIR", unset = "")
 if (!nzchar(art_dir)) {
   art_dir <- normalizePath(file.path(base_dir, "..", "..", "..", "Artículo_SingleCell"), winslash = "/", mustWork = FALSE)
@@ -693,7 +693,7 @@ fig21_trajectories
 
 ---
 
-## 7. Información de Sesión
+## 7. Session Information
 
 ```{r session_info}
 sessionInfo()

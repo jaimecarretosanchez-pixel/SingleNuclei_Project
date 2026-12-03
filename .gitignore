@@ -1,10 +1,10 @@
 # ==============================================================================
-# .gitignore - Repositorio snRNA-seq en Miocardiopatía Arritmogénica (ACM)
-# Versiona exclusivamente los dos cuadernos principales, dependencias,
-# documentación y directorios base (.gitkeep).
+# .gitignore - snRNA-seq Repository for Arrhythmogenic Cardiomyopathy (ACM)
+# Tracks exclusively the two main notebooks, dependency manifests,
+# documentation, and base placeholder directories (.gitkeep).
 # ==============================================================================
 
-# --- Directorios de datos, resultados y figuras (solo mantener .gitkeep) ---
+# --- Data, results, and figure directories (keep .gitkeep only) ---
 Data/*
 !Data/.gitkeep
 
@@ -14,7 +14,7 @@ Resultados/*
 Figuras/*
 !Figuras/.gitkeep
 
-# --- Carpetas y archivos locales fuera del repositorio de GitHub ---
+# --- Local folders and files excluded from GitHub repository ---
 Scripts/
 Notebooks/02_VolcanoPlots.Rmd
 Notebooks/Exploratorios/
@@ -23,7 +23,7 @@ Poster_JornadasIMIB/
 Poster_SEBIBC/
 PlanAccion_Alphagenome2/
 
-# --- Objetos pesados, comprimidos y referencias locales ---
+# --- Heavy binary objects, archives, and local references ---
 *.h5ad
 *.rds
 *.h5
@@ -33,14 +33,14 @@ PlanAccion_Alphagenome2/
 *.tar.gz
 *.zip
 
-# --- Cachés y temporales de Python / Jupyter ---
+# --- Python / Jupyter caches and temporary files ---
 __pycache__/
 *.py[cod]
 *$py.class
 .ipynb_checkpoints/
 **/.ipynb_checkpoints/
 
-# --- Temporales y salidas renderizadas de R / RMarkdown ---
+# --- R / RMarkdown temporary files and rendered HTML outputs ---
 .Rhistory
 **/.Rhistory
 .RData
@@ -51,14 +51,14 @@ Notebooks/**/*.html
 *_files/
 *_cache/
 
-# --- Bloqueos de Office/LibreOffice y archivos de sistema ---
+# --- Office/LibreOffice lock files and OS metadata ---
 ~$*
 .~lock.*
 .lock.*
 .DS_Store
 Thumbs.db
 
-# --- Entornos virtuales y variables locales ---
+# --- Local virtual environments and environment variables ---
 .venv/
 venv/
 .env
